@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Prompt Quizzer - a student quiz game by Mukul Tiwari.">
+  <title>Prompt Quizzer | Mukul Tiwari</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#">PQ<span>.</span></a>
+    <span class="byline">WEB DEVELOPMENT LAB 4 · MUKUL TIWARI</span>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="kicker">LEARN · PLAY · IMPROVE</p>
+      <h1>Prompt <span>Quizzer</span></h1>
+      <p class="subtitle">A quick knowledge challenge. Enter your details, answer the questions, and see your score.</p>
+    </section>
+
+    <section class="panel" id="registrationPanel">
+      <div class="panel-heading">
+        <div><p class="step">STEP 01</p><h2>Participant Details</h2></div>
+        <span class="pill">Registration</span>
+      </div>
+      <form id="registrationForm">
+        <div class="form-grid">
+          <label>Full Name
+            <input id="studentName" name="studentName" type="text" placeholder="Enter your full name" autocomplete="name" required minlength="2">
+          </label>
+          <label>Email Address
+            <input id="studentEmail" name="studentEmail" type="email" placeholder="name@example.com" autocomplete="email" required>
+          </label>
+          <label>Roll Number
+            <input id="rollNumber" name="rollNumber" type="text" placeholder="Enter your roll number" required>
+          </label>
+          <label>Course / Class
+            <input id="course" name="course" type="text" placeholder="e.g. AI & ML" required>
+          </label>
+        </div>
+        <p class="privacy-note">Your details are used only to label your quiz result in this browser. This demo does not send data to a server.</p>
+        <button class="button button-primary" type="submit">Start Quiz <span>→</span></button>
+      </form>
+    </section>
+
+    <section class="panel hidden" id="quizPanel">
+      <div class="quiz-top">
+        <div><p class="step">STEP 02</p><h2>Knowledge Check</h2><p class="welcome" id="welcomeText"></p></div>
+        <div class="score-chip">Score <strong id="liveScore">0</strong></div>
+      </div>
+      <div class="progress-row"><span id="questionCounter">Question 1 of 10</span><span id="progressPercent">10%</span></div>
+      <div class="progress-track"><div id="progressBar"></div></div>
+      <div id="questionArea">
+        <h3 id="questionText"></h3>
+        <div class="options" id="optionsArea"></div>
+        <p class="feedback" id="feedback" aria-live="polite"></p>
+        <div class="quiz-actions">
+          <button class="button button-primary" id="nextButton" type="button" disabled>Next Question →</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="resultPanel">
+      <p class="step">STEP 03</p>
+      <div class="result-icon">✓</div>
+      <h2>Quiz Completed!</h2>
+      <p class="result-for" id="resultFor"></p>
+      <div class="result-score"><strong id="finalScore">0/10</strong><span id="resultMessage">Good effort!</span></div>
+      <div class="result-details" id="resultDetails"></div>
+      <div class="result-actions">
+        <button class="button button-primary" id="restartButton" type="button">Try Again ↻</button>
+        <button class="button button-ghost" id="printButton" type="button">Print Result</button>
+      </div>
+      <p class="best-score" id="bestScore"></p>
+    </section>
+
+    <footer><span>© 2026 Mukul Tiwari</span><span>Prompt Quizzer · Lab Assignment 4</span></footer>
+  </main>
+
+  <script>
+    // Lab 4: Prompt Quizzer - interactive website version.
+    // Questions are stored as objects in an array.
+    const quizQuestions = [
+      { question: "Which language is used to add interactivity to web pages?", options: ["HTML", "CSS", "JavaScript", "SQL"], answer: "javascript" },
+      { question: "Which HTML tag is used to create a hyperlink?", options: ["<link>", "<a>", "<href>", "<p>"], answer: "<a>" },
+      { question: "Which method converts text to lowercase?", options: ["toSmall()", "lowerCase()", "toLowerCase()", "trim()"], answer: "tolowercase()" },
+      { question: "Which CSS layout system is two-dimensional?", options: ["Float", "Grid", "Inline", "Position"], answer: "grid" },
+      { question: "Which keyword declares a block-scoped variable that can be reassigned?", options: ["const", "let", "static", "define"], answer: "let" },
+      { question: "Which array property gives the number of items?", options: ["size", "count", "length", "total"], answer: "length" },
+      { question: "Which loop is commonly used when the number of iterations is known?", options: ["for", "switch", "if", "try"], answer: "for" },
+      { question: "Which method removes spaces from both ends of a string?", options: ["slice()", "trim()", "split()", "pop()"], answer: "trim()" },
+      { question: "Which browser storage keeps data after the browser is closed?", options: ["sessionStorage", "localStorage", "prompt()", "alert()"], answer: "localstorage" },
+      { question: "Which function displays a message in a dialog box?", options: ["console.log()", "prompt()", "alert()", "print()"], answer: "alert()" }
+    ];
+
+    const registrationForm = document.getElementById("registrationForm");
+    const registrationPanel = document.getElementById("registrationPanel");
+    const quizPanel = document.getElementById("quizPanel");
+    const resultPanel = document.getElementById("resultPanel");
+    const questionText = document.getElementById("questionText");
+    const optionsArea = document.getElementById("optionsArea");
+    const feedback = document.getElementById("feedback");
+    const nextButton = document.getElementById("nextButton");
+
+    let participant = {};
+    let currentQuestion = 0;
+    let score = 0;
+    let answered = false;
+
+    // Normalize user input for case-insensitive and whitespace-safe comparison.
+    function normalizeAnswer(value) {
+      return value.toLowerCase().trim();
+    }
+
+    function startQuiz(event) {
+      event.preventDefault();
+      participant = {
+        name: document.getElementById("studentName").value.trim(),
+        email: document.getElementById("studentEmail").value.trim(),
+        roll: document.getElementById("rollNumber").value.trim(),
+        course: document.getElementById("course").value.trim()
+      };
+      if (!registrationForm.reportValidity()) return;
+
+      currentQuestion = 0;
+      score = 0;
+      document.getElementById("liveScore").textContent = score;
+      document.getElementById("welcomeText").textContent = "All the best, " + participant.name + "!";
+      registrationPanel.classList.add("hidden");
+      resultPanel.classList.add("hidden");
+      quizPanel.classList.remove("hidden");
+      showQuestion();
+    }
+
+    // Render one question and its multiple-choice options.
+    function showQuestion() {
+      answered = false;
+      const item = quizQuestions[currentQuestion];
+      questionText.textContent = item.question;
+      optionsArea.innerHTML = "";
+      feedback.textContent = "";
+      feedback.className = "feedback";
+      nextButton.disabled = true;
+      nextButton.textContent = currentQuestion === quizQuestions.length - 1 ? "View Result →" : "Next Question →";
+
+      item.options.forEach(function(option) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "option";
+        button.textContent = option;
+        button.addEventListener("click", function() { checkAnswer(option, button); });
+        optionsArea.appendChild(button);
+      });
+
+      const number = currentQuestion + 1;
+      document.getElementById("questionCounter").textContent = "Question " + number + " of " + quizQuestions.length;
+      const percent = Math.round((number / quizQuestions.length) * 100);
+      document.getElementById("progressPercent").textContent = percent + "%";
+      document.getElementById("progressBar").style.width = percent + "%";
+    }
+
+    // Check answer with if/else and update the score.
+    function checkAnswer(selectedAnswer, selectedButton) {
+      if (answered) return;
+      answered = true;
+      const correct = normalizeAnswer(selectedAnswer) === normalizeAnswer(quizQuestions[currentQuestion].answer);
+
+      Array.from(optionsArea.children).forEach(function(button) {
+        button.disabled = true;
+        if (normalizeAnswer(button.textContent) === normalizeAnswer(quizQuestions[currentQuestion].answer)) {
+          button.classList.add("correct");
+        }
+      });
+
+      if (correct) {
+        score++;
+        selectedButton.classList.add("correct");
+        feedback.textContent = "Correct! Great job.";
+        feedback.classList.add("success");
+      } else {
+        selectedButton.classList.add("incorrect");
+        feedback.textContent = "Not quite. Correct answer: " + quizQuestions[currentQuestion].options.find(function(option) {
+          return normalizeAnswer(option) === normalizeAnswer(quizQuestions[currentQuestion].answer);
+        });
+        feedback.classList.add("error");
+      }
+      document.getElementById("liveScore").textContent = score;
+      nextButton.disabled = false;
+    }
+
+    function showResult() {
+      quizPanel.classList.add("hidden");
+      resultPanel.classList.remove("hidden");
+      const total = quizQuestions.length;
+      const percent = Math.round((score / total) * 100);
+      document.getElementById("resultFor").textContent = participant.name + " · Roll No. " + participant.roll;
+      document.getElementById("finalScore").textContent = score + " / " + total;
+      document.getElementById("resultMessage").textContent =
+        percent >= 80 ? "Excellent work!" : percent >= 50 ? "Good effort — keep practising!" : "Keep learning. You can improve!";
+      document.getElementById("resultDetails").innerHTML =
+        "<span><b>" + percent + "%</b>Accuracy</span><span><b>" + (total - score) + "</b>Incorrect</span><span><b>" + participant.course + "</b>Course</span>";
+
+      // Save best score locally in this browser.
+      const storageKey = "promptQuizzerBest_" + participant.roll;
+      const previousBest = Number(localStorage.getItem(storageKey) || 0);
+      const best = Math.max(previousBest, score);
+      localStorage.setItem(storageKey, String(best));
+      document.getElementById("bestScore").textContent = "Your best score on this browser: " + best + " / " + total;
+    }
+
+    nextButton.addEventListener("click", function() {
+      if (!answered) return;
+      if (currentQuestion < quizQuestions.length - 1) {
+        currentQuestion++;
+        showQuestion();
+      } else {
+        showResult();
+      }
+    });
+
+    registrationForm.addEventListener("submit", startQuiz);
+    document.getElementById("restartButton").addEventListener("click", function() {
+      currentQuestion = 0;
+      score = 0;
+      document.getElementById("liveScore").textContent = "0";
+      resultPanel.classList.add("hidden");
+      quizPanel.classList.remove("hidden");
+      showQuestion();
+    });
+    document.getElementById("printButton").addEventListener("click", function() { window.print(); });
+  </script>
+</body>
+</html>
